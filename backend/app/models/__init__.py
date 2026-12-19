@@ -1,5 +1,18 @@
-"""SQLAlchemy ORM models layer.
+"""SQLAlchemy ORM models package exporting all domain entities."""
 
-Database models for students, careers, skills, recommendations, and learning
-roadmaps will be defined here when persistence is introduced.
-"""
+from app.models.analysis import ChatMessage, ResumeAnalysis
+from app.models.career import Career, CareerSkill, Skill
+from app.models.roadmap import Roadmap, RoadmapStep
+from app.models.user import StudentProfile, User
+
+__all__ = [
+    "Career",
+    "CareerSkill",
+    "ChatMessage",
+    "ResumeAnalysis",
+    "Roadmap",
+    "RoadmapStep",
+    "Skill",
+    "StudentProfile",
+    "User",
+]

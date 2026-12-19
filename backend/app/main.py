@@ -14,7 +14,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import configure_logging, request_id_ctx
+from app.routers.auth import router as auth_router
+from app.routers.catalog import router as catalog_router
 from app.routers.health import router as health_router
+from app.routers.profile import router as profile_router
+from app.routers.recommendations import router as recommendations_router
+from app.routers.skill_gap import router as skill_gap_router
 from app.services.health_service import HealthService
 
 logger = logging.getLogger(__name__)
@@ -96,6 +101,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Route registration
     app.include_router(health_router)
+    api_prefix = resolved_settings.api_v1_prefix.rstrip("/")
+    app.include_router(auth_router, prefix=api_prefix)
+    app.include_router(profile_router, prefix=api_prefix)
+    app.include_router(catalog_router, prefix=api_prefix)
+    app.include_router(recommendations_router, prefix=api_prefix)
+    app.include_router(skill_gap_router, prefix=api_prefix)
 
     return app
 

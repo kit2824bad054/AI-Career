@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve the monorepo root `.env` so config works whether started from `/` or `/backend`.
@@ -55,6 +56,22 @@ class Settings(BaseSettings):
         description="SQLAlchemy database URL (SQLite for dev, PostgreSQL for prod).",
     )
 
+    # Authentication & JWT (never hardcode secrets; require explicit env var in production)
+    jwt_secret_key: SecretStr = Field(
+        default_factory=lambda: SecretStr(secrets.token_urlsafe(48)),
+        description="Signing key for JWT access tokens; must be set via JWT_SECRET_KEY in production.",
+    )
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = Field(
+        default="HS256",
+        description="JWT signing algorithm.",
+    )
+    access_token_expire_minutes: int = Field(
+        default=120,
+        ge=5,
+        le=10080,
+        description="Access token lifetime in minutes.",
+    )
+
     # LLM settings (provider-agnostic; secrets stored as SecretStr)
     llm_provider: Literal["anthropic", "mock"] = Field(
         default="anthropic",
@@ -76,10 +93,41 @@ class Settings(BaseSettings):
     )
 
     # ML / embeddings
+    embedding_backend: Literal["auto", "tfidf", "sentence_transformers"] = Field(
+        default="auto",
+        description="Similarity backend ('auto' prefers sentence-transformers when installed, else TF-IDF).",
+    )
     embedding_model_name: str = Field(
         default="all-MiniLM-L6-v2",
         description="Sentence-transformers model identifier.",
     )
+    embedding_cache_dir: str = Field(
+        default=".cache/embeddings",
+        description="Relative (under backend/) or absolute directory for cached embeddings.",
+    )
+
+    # Configurable career recommendation weights (must sum to 1.0)
+    rec_weight_skills: float = Field(default=0.50, ge=0.0, le=1.0)
+    rec_weight_interests: float = Field(default=0.25, ge=0.0, le=1.0)
+    rec_weight_academics: float = Field(default=0.15, ge=0.0, le=1.0)
+    rec_weight_goals: float = Field(default=0.10, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _validate_settings(self) -> Settings:
+        """Fail fast on missing production secrets or invalid recommendation weights."""
+        if self.app_env == "production" and not self.jwt_secret_key.get_secret_value().strip():
+            raise ValueError("JWT_SECRET_KEY must be set in production.")
+        weight_sum = (
+            self.rec_weight_skills
+            + self.rec_weight_interests
+            + self.rec_weight_academics
+            + self.rec_weight_goals
+        )
+        if abs(weight_sum - 1.0) > 1e-6:
+            raise ValueError(
+                f"Recommendation weights must sum to 1.0 (got {weight_sum:.4f})."
+            )
+        return self
 
     @field_validator("log_level", mode="before")
     @classmethod

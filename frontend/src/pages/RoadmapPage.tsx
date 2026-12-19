@@ -1,4 +1,5 @@
 import { BookOpenCheck, Clock, Layers } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 
 interface SampleStage {
   phase: string;
@@ -41,8 +42,26 @@ const SAMPLE_STAGES: SampleStage[] = [
 ];
 
 export function RoadmapPage() {
+  const [searchParams] = useSearchParams();
+  const targetCareer = searchParams.get("career");
+
   return (
     <div className="space-y-8">
+      {targetCareer && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-5 py-3.5 text-sm text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
+          <span>
+            Target career selected:{" "}
+            <strong className="font-semibold">{targetCareer.replace(/-/g, " ")}</strong>. Personalized
+            AI roadmap generation will connect here next.
+          </span>
+          <Link
+            to={`/skill-gap/${encodeURIComponent(targetCareer)}`}
+            className="text-xs font-semibold text-indigo-700 underline dark:text-indigo-300"
+          >
+            Back to Skill Gap
+          </Link>
+        </div>
+      )}
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />

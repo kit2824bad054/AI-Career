@@ -1,5 +1,17 @@
 """FastAPI route modules."""
 
+from app.routers.auth import router as auth_router
+from app.routers.catalog import router as catalog_router
 from app.routers.health import router as health_router
+from app.routers.profile import router as profile_router
+from app.routers.recommendations import router as recommendations_router
+from app.routers.skill_gap import router as skill_gap_router
 
-__all__ = ["health_router"]
+__all__ = [
+    "auth_router",
+    "catalog_router",
+    "health_router",
+    "profile_router",
+    "recommendations_router",
+    "skill_gap_router",
+]
