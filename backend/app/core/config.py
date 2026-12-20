@@ -91,6 +91,18 @@ class Settings(BaseSettings):
         le=120,
         description="HTTP timeout for LLM API requests.",
     )
+    llm_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=5,
+        description="Number of retry attempts on transient or invalid-JSON LLM responses.",
+    )
+    roadmap_rate_limit_per_minute: int = Field(
+        default=5,
+        ge=1,
+        le=120,
+        description="Maximum POST /roadmap/generate requests per user per minute.",
+    )
 
     # ML / embeddings
     embedding_backend: Literal["auto", "tfidf", "sentence_transformers"] = Field(

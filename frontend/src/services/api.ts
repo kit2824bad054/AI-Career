@@ -243,12 +243,70 @@ export interface CareerDetail extends CareerSummary {
   required_skills: CareerSkillRequirement[];
 }
 
+export interface RoadmapResource {
+  title: string;
+  url: string;
+  resource_type: string;
+  is_free: boolean;
+}
+
+export interface RoadmapStep {
+  id: number;
+  roadmap_id: number;
+  skill_id: number | null;
+  step_order: number;
+  month_number: number;
+  week_number: number;
+  phase: string;
+  title: string;
+  description: string;
+  why_it_matters: string | null;
+  mini_project: string | null;
+  estimated_hours: number;
+  resources: RoadmapResource[];
+  is_completed: boolean;
+  completed_at: string | null;
+}
+
+export interface RoadmapItem {
+  id: number;
+  career_id: number;
+  career_slug: string;
+  career_title: string;
+  domain: string;
+  title: string;
+  summary: string | null;
+  total_weeks: number;
+  status: string;
+  is_ai_generated: boolean;
+  ai_label: string;
+  provider: string | null;
+  model_name: string | null;
+  fallback_used: boolean;
+  cache_hit: boolean;
+  completed_steps: number;
+  total_steps: number;
+  progress_pct: number;
+  created_at: string;
+  updated_at: string;
+  steps: RoadmapStep[];
+}
+
+export interface RoadmapStepToggleResponse {
+  step: RoadmapStep;
+  roadmap_id: number;
+  roadmap_status: string;
+  completed_steps: number;
+  total_steps: number;
+  progress_pct: number;
+}
+
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string | null;
   signal?: AbortSignal;
@@ -410,4 +468,41 @@ export function fetchDetailedSkillGap(
     `/api/v1/skill-gap/${encodeURIComponent(String(careerIdOrSlug))}`,
     { token, signal },
   );
+}
+
+export function fetchRoadmaps(
+  token: string,
+  careerSlug?: string,
+  signal?: AbortSignal,
+): Promise<RoadmapItem[]> {
+  const suffix = careerSlug ? `?career_slug=${encodeURIComponent(careerSlug)}` : "";
+  return requestJson<RoadmapItem[]>(`/api/v1/roadmap${suffix}`, { token, signal });
+}
+
+export function generateRoadmap(
+  token: string,
+  payload: {
+    career_id: string | number;
+    student_level: "Beginner" | "Intermediate" | "Advanced";
+    weekly_hours: number;
+    target_duration_months: number;
+  },
+): Promise<RoadmapItem> {
+  return requestJson<RoadmapItem>("/api/v1/roadmap/generate", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export function toggleRoadmapStep(
+  token: string,
+  stepId: number,
+  isCompleted: boolean,
+): Promise<RoadmapStepToggleResponse> {
+  return requestJson<RoadmapStepToggleResponse>(`/api/v1/roadmap/steps/${stepId}`, {
+    method: "PATCH",
+    token,
+    body: { is_completed: isCompleted },
+  });
 }
