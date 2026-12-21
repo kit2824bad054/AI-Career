@@ -6,10 +6,11 @@ import { useTheme } from "../context/ThemeContext";
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", end: true },
-  { to: "/recommendations", label: "Recommendations", end: false },
+  { to: "/recommendations", label: "Matches", end: false },
   { to: "/skill-gap", label: "Skill Gap", end: false },
-  { to: "/explore", label: "Explore", end: false },
   { to: "/roadmap", label: "Roadmap", end: false },
+  { to: "/resume", label: "Resume", end: false },
+  { to: "/insights", label: "Insights", end: false },
 ];
 
 export function Navbar() {

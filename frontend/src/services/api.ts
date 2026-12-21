@@ -301,6 +301,119 @@ export interface RoadmapStepToggleResponse {
   progress_pct: number;
 }
 
+export interface ATSCheckItem {
+  check: string;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+}
+
+export interface ResumeExtractedSkill {
+  slug: string;
+  name: string;
+  category: string;
+}
+
+export interface MissingKeywordItem {
+  slug: string;
+  name: string;
+  category: string;
+  importance: string;
+  weight: number;
+}
+
+export interface ResumeScoreBreakdown {
+  sections_score: number;
+  ats_formatting_score: number;
+  impact_clarity_score: number;
+  keyword_alignment_score: number;
+  weights: Record<string, number>;
+}
+
+export interface ResumeAnalysis {
+  id: number;
+  filename: string;
+  target_career_slug: string | null;
+  target_career_title: string | null;
+  overall_score: number;
+  score_label: string;
+  score_breakdown: ResumeScoreBreakdown;
+  page_count: number;
+  word_count: number;
+  table_count: number;
+  sections_detected: string[];
+  sections_missing: string[];
+  ats_checks: ATSCheckItem[];
+  extracted_skills: ResumeExtractedSkill[];
+  missing_keywords: MissingKeywordItem[];
+  suggested_career_slugs: string[];
+  improvement_suggestions: string[];
+  summary: string;
+  skills_auto_filled: boolean;
+  skills_added_count: number;
+  is_ai_generated: boolean;
+  ai_label: string;
+  provider: string;
+  model_name: string;
+  fallback_used: boolean;
+  created_at: string;
+}
+
+export interface ResumeHistoryItem {
+  id: number;
+  filename: string;
+  overall_score: number;
+  target_career_slug: string | null;
+  extracted_skill_count: number;
+  page_count: number;
+  word_count: number;
+  created_at: string;
+}
+
+export interface ApplyResumeSkillsResponse {
+  analysis_id: number;
+  added_skills: string[];
+  total_profile_skills: number;
+  message: string;
+}
+
+export interface CareerInsights {
+  career_id: number;
+  career_slug: string;
+  career_title: string;
+  domain: string;
+  demand_level: string;
+  demand_index: number;
+  yoy_growth_pct: number;
+  salary_range: {
+    min: number;
+    p25: number;
+    median: number;
+    p75: number;
+    max: number;
+    currency: string;
+  };
+  trending_skills: Array<{
+    skill_slug: string;
+    name: string;
+    category: string;
+    importance: string;
+    job_posting_share_pct: number;
+    growth_pct: number;
+  }>;
+  demand_history: Array<{
+    period: string;
+    demand_index: number;
+    median_salary: number;
+  }>;
+  top_industries: Array<{
+    industry: string;
+    share_pct: number;
+  }>;
+  data_source: string;
+  last_updated: string;
+  disclaimer: string;
+}
+
 export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
@@ -505,4 +618,70 @@ export function toggleRoadmapStep(
     token,
     body: { is_completed: isCompleted },
   });
+}
+
+export async function analyzeResume(
+  token: string,
+  file: File,
+  options: { targetCareer?: string; autoFillSkills?: boolean } = {},
+): Promise<ResumeAnalysis> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (options.targetCareer) {
+    formData.append("target_career", options.targetCareer);
+  }
+  formData.append("auto_fill_skills", options.autoFillSkills ? "true" : "false");
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/resume/analyze`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    let code = `HTTP_${response.status}`;
+    let message = `Upload failed with status ${response.status}.`;
+    try {
+      const errorBody = (await response.json()) as Partial<ApiErrorEnvelope>;
+      if (errorBody.error) {
+        code = errorBody.error.code || code;
+        message = errorBody.error.message || message;
+      }
+    } catch {
+      // Keep fallback message for non-JSON errors.
+    }
+    throw new ApiError(message, response.status, code);
+  }
+
+  return (await response.json()) as ResumeAnalysis;
+}
+
+export function fetchResumeHistory(
+  token: string,
+  signal?: AbortSignal,
+): Promise<ResumeHistoryItem[]> {
+  return requestJson<ResumeHistoryItem[]>("/api/v1/resume/history", { token, signal });
+}
+
+export function applyResumeSkills(
+  token: string,
+  analysisId: number,
+): Promise<ApplyResumeSkillsResponse> {
+  return requestJson<ApplyResumeSkillsResponse>(`/api/v1/resume/${analysisId}/apply-skills`, {
+    method: "POST",
+    token,
+  });
+}
+
+export function fetchCareerInsights(
+  careerIdOrSlug: string | number,
+  signal?: AbortSignal,
+): Promise<CareerInsights> {
+  return requestJson<CareerInsights>(
+    `/api/v1/insights/${encodeURIComponent(String(careerIdOrSlug))}`,
+    { signal },
+  );
 }

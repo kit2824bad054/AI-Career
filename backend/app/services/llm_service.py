@@ -564,3 +564,121 @@ class LLMService:
         with _CACHE_LOCK:
             _RESPONSE_CACHE[key] = result
         return result
+
+    def generate_resume_suggestions(
+        self,
+        *,
+        target_career_title: str | None,
+        overall_score: float,
+        sections_missing: list[str],
+        ats_issues: list[str],
+        missing_keywords: list[str],
+        has_metrics: bool,
+        extracted_skill_count: int,
+    ) -> tuple[list[str], str, str, bool]:
+        """Generate actionable resume improvement suggestions with retries and fallback.
+
+        Returns `(suggestions, provider, model_name, fallback_used)`.
+        """
+        cache_payload = json.dumps(
+            {
+                "kind": "resume_suggestions",
+                "provider": self._provider.provider_name,
+                "model": self._provider.model_name,
+                "configured": self._provider.is_configured(),
+                "career": target_career_title,
+                "score": round(overall_score, 1),
+                "sections_missing": sections_missing,
+                "ats_issues": ats_issues,
+                "missing_keywords": missing_keywords[:8],
+                "has_metrics": has_metrics,
+                "skill_count": extracted_skill_count,
+            },
+            sort_keys=True,
+        )
+        key = hashlib.sha256(cache_payload.encode("utf-8")).hexdigest()
+
+        with _CACHE_LOCK:
+            cached = _SUGGESTION_CACHE.get(key)
+            if cached is not None:
+                return cached
+
+        if self._settings.llm_provider != "mock" and self._provider.is_configured():
+            system_prompt = (
+                "You are a concise technical resume reviewer. Return ONLY valid JSON: "
+                '{"suggestions": ["actionable bullet 1", "..."]} with 4-6 specific improvements. '
+                "Never comment on gender, religion, caste, location, or photos."
+            )
+            user_prompt = json.dumps(
+                {
+                    "target_career": target_career_title or "General software/data roles",
+                    "current_score": round(overall_score, 1),
+                    "sections_missing": sections_missing,
+                    "ats_issues": ats_issues,
+                    "missing_keywords": missing_keywords[:8],
+                    "has_quantified_metrics": has_metrics,
+                    "extracted_skill_count": extracted_skill_count,
+                },
+                indent=2,
+            )
+            max_attempts = self._settings.llm_max_retries + 1
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    raw = self._provider.complete_json(
+                        system_prompt=system_prompt,
+                        user_prompt=user_prompt,
+                        timeout_seconds=self._settings.llm_timeout_seconds,
+                    )
+                    parsed = json.loads(extract_json_object(raw))
+                    raw_items = parsed.get("suggestions", [])
+                    cleaned = [
+                        item.strip()
+                        for item in raw_items
+                        if isinstance(item, str) and len(item.strip()) >= 10
+                    ][:6]
+                    if cleaned:
+                        out = (cleaned, self._provider.provider_name, self._provider.model_name, False)
+                        with _CACHE_LOCK:
+                            _SUGGESTION_CACHE[key] = out
+                        return out
+                except (LLMProviderError, json.JSONDecodeError, ValueError) as exc:
+                    logger.warning(
+                        "LLM resume suggestion attempt %d/%d failed: %s",
+                        attempt,
+                        max_attempts,
+                        exc,
+                    )
+                    if attempt < max_attempts:
+                        time.sleep(0.05 * attempt)
+
+        # Deterministic, specific fallback suggestions grounded in real audit findings.
+        suggestions: list[str] = []
+        if sections_missing:
+            suggestions.append(
+                f"Add clearly labeled section heading(s) for {', '.join(sections_missing[:3])} so ATS parsers index your background reliably."
+            )
+        if missing_keywords:
+            role_label = target_career_title or "your target role"
+            suggestions.append(
+                f"Incorporate missing {role_label} keywords where you have real experience: {', '.join(missing_keywords[:5])}."
+            )
+        if not has_metrics:
+            suggestions.append(
+                "Quantify at least 3 bullet points with concrete metrics (e.g., latency reduced by 30%, accuracy improved to 92%, users served)."
+            )
+        for issue in ats_issues[:2]:
+            suggestions.append(f"Address ATS formatting check: {issue}")
+        if extracted_skill_count < 6:
+            suggestions.append(
+                "Expand your Technical Skills section by grouping languages, frameworks, data tools, and cloud/DevOps skills for quick scanning."
+            )
+        suggestions.append(
+            "Start project and experience bullets with strong action verbs (Built, Designed, Deployed, Automated, Analyzed) and link live demos or GitHub repos."
+        )
+        out = (suggestions[:6], "fallback", "curated-resume-reviewer-v1", True)
+        with _CACHE_LOCK:
+            _SUGGESTION_CACHE[key] = out
+        return out
+
+
+_SUGGESTION_CACHE: dict[str, tuple[list[str], str, str, bool]] = {}

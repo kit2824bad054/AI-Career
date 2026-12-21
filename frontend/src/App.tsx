@@ -6,12 +6,14 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { CareerDetailPage } from "./pages/CareerDetailPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
+import { InsightsPage } from "./pages/InsightsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RecommendationsPage } from "./pages/RecommendationsPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ResumePage } from "./pages/ResumePage";
 import { RoadmapPage } from "./pages/RoadmapPage";
 import { SkillGapPage } from "./pages/SkillGapPage";
 
@@ -25,7 +27,17 @@ export function App() {
               <Route index element={<HomePage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="careers/:slug" element={<CareerDetailPage />} />
+              <Route path="insights" element={<InsightsPage />} />
+              <Route path="insights/:careerId" element={<InsightsPage />} />
               <Route path="roadmap" element={<RoadmapPage />} />
+              <Route
+                path="resume"
+                element={
+                  <ProtectedRoute>
+                    <ResumePage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="recommendations"
                 element={

@@ -18,8 +18,10 @@ from app.core.rate_limiter import SlidingWindowRateLimiter
 from app.routers.auth import router as auth_router
 from app.routers.catalog import router as catalog_router
 from app.routers.health import router as health_router
+from app.routers.insights import router as insights_router
 from app.routers.profile import router as profile_router
 from app.routers.recommendations import router as recommendations_router
+from app.routers.resume import router as resume_router
 from app.routers.roadmap import router as roadmap_router
 from app.routers.skill_gap import router as skill_gap_router
 from app.services.health_service import HealthService
@@ -114,6 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(recommendations_router, prefix=api_prefix)
     app.include_router(skill_gap_router, prefix=api_prefix)
     app.include_router(roadmap_router, prefix=api_prefix)
+    app.include_router(resume_router, prefix=api_prefix)
+    app.include_router(insights_router, prefix=api_prefix)
 
     return app
 
